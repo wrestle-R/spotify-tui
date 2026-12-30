@@ -7,6 +7,17 @@ import { Motion } from "@/components/motion";
 import { Footer } from "@/components/footer";
 import "./globals.css";
 export const metadata: Metadata = {
+  openGraph: {
+    type: "website",
+    siteName: "Spotify TUI",
+    images: [{
+      url: "https://spotify-tui-rdp.vercel.app/share.png",
+      width: 1200,
+      height: 630,
+      alt: "Spotify TUI · A terminal player for Linux and Mac",
+    }],
+  },
+  twitter: { card: "summary_large_image" },
   title: {
     default: "Spotify TUI · music, minus the whole desktop app",
     template: "%s · Spotify TUI",
