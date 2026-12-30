@@ -27,7 +27,7 @@ import (
 	"time"
 )
 
-const Repository = "wrestle-R/spotify-tui-rdp"
+const Repository = "wrestle-R/spotify-tui"
 
 var stable = regexp.MustCompile(`^v?([0-9]+)\.([0-9]+)\.([0-9]+)$`)
 

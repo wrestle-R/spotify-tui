@@ -2,13 +2,25 @@
 
 Features and fixes, grouped by release series, newest first. Full details, upgrade instructions and validation live on each version's page. GitHub hosts the Linux and Apple Silicon Mac downloads.
 
-**Latest stable: [v0.5.3](#v053)** · Stable releases only
+**Latest stable: [v0.5.4](#v054)** · Stable releases only
 
-[Download archive ↗](https://github.com/wrestle-R/spotify-tui-rdp/releases/tag/v0.5.3)
+[Download archive ↗](https://github.com/wrestle-R/spotify-tui/releases/tag/v0.5.4)
 
 ## 0.5.x
 
 **Explore, proper next/previous and desktop media controls**
+
+<a id="v054"></a>
+
+### v0.5.4
+
+30 December 2026 · **Stable** · Linux x86_64 and Apple Silicon macOS
+
+- Open setup with **S**. See the full redirect URI and separate steps for library sign-in and playback.
+- Install or repair the official player with **I** in setup or `spotify-tui install-soloist`.
+- Keep pairing data and credentials when a saved executable path disappears.
+
+[Full details](docs/releases/v0.5.4.md)
 
 <a id="v053"></a>
 

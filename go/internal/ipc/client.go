@@ -138,11 +138,11 @@ func (c *Client) Ensure(ctx context.Context, cfg config.Config, p config.Paths, 
 	}
 	key, err := vault.Get("soloist")
 	if err != nil || strings.TrimSpace(key) == "" {
-		return errors.New("Soloist key missing; run spotify-tui provider-key (separate from Web API login)")
+		return errors.New("Run spotify-tui provider-key (S for setup)")
 	}
 	provider, err := exec.LookPath(cfg.SoloistPath)
 	if err != nil {
-		return errors.New("Soloist not installed; see docs/SETUP.md for the official download")
+		return errors.New("Run spotify-tui install-soloist (S for setup)")
 	}
 	logPath := filepath.Join(p.State, "helper.log")
 	if st, e := os.Stat(logPath); e == nil && st.Size() > 1<<20 {

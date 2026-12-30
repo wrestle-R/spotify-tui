@@ -70,14 +70,11 @@ export default function Docs() {
           <h2>Give your music somewhere to play.</h2>
           <h3>1. Download the official audio engine</h3>
           <InstallSoloist />
-          <h3>2. Connect Soloist to this player</h3>
-          <p>This adds the Soloist path to the configuration you saved in step 2. It keeps your client ID.</p>
-          <Code label="Set audio engine path">~/.local/bin/spotify-tui setup --soloist-path "$HOME/.local/lib/spotify-soloist/soloist"</Code>
-          <h3>3. Store your personal key</h3>
+          <h3>2. Store your personal key</h3>
           <p>Generate your <a href="https://developer.spotify.com/dashboard/soloist">personal Soloist key ↗</a> while signed in to your Premium account. Run the next command and paste the key into its <strong>hidden terminal prompt</strong>, then press Enter. Nothing is shown while you type.</p>
           <Code label="Store audio key">~/.local/bin/spotify-tui provider-key</Code>
           <p>Keep the key private. Don’t put it in a command argument, screenshot, chat or this website. The public client ID from step 2 and this private key are different things.</p>
-          <h3>4. Start the engine and pair once</h3>
+          <h3>3. Start the engine and pair once</h3>
           <Code label="Start local audio">~/.local/bin/spotify-tui connect</Code>
           <ol>
             <li>Open the official Spotify app on this computer or another device on the same local network, signed in to the same account.</li>
@@ -87,7 +84,7 @@ export default function Docs() {
           <Code label="Check pairing">~/.local/bin/spotify-tui doctor</Code>
           <p>Look for <code>Provider connected: true paired: true</code>. A fresh engine may take a moment to connect; run doctor again after it settles.</p>
           <details><summary>Spotify TUI Local isn’t in the picker?</summary>
-            <p>Confirm Soloist printed its version, the key was stored, and <code>connect</code> is still running its helper. Use the same account and a shared Wi-Fi/local network. Phone USB tethering and mobile data can make discovery unreliable; try the official client on this computer for initial pairing. See <a href="#troubleshooting">troubleshooting</a> before deleting any credentials.</p>
+            <p>Confirm Soloist installed successfully, the key was stored, and <code>connect</code> is still running its helper. Use the same account and a shared Wi-Fi/local network. Phone USB tethering and mobile data can make discovery unreliable; try the official client on this computer for initial pairing. See <a href="#troubleshooting">troubleshooting</a> before deleting any credentials.</p>
           </details>
           <div className="setup-checkpoint"><strong>Ready to play?</strong><p>Doctor shows connected and paired. Keep the app’s data directory so this pairing can be restored after a restart.</p><a href="#play">Next: your first song <span aria-hidden="true">→</span></a></div>
         </section>

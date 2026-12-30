@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repository='wrestle-R/spotify-tui-rdp'
-version='0.5.3'
+repository='wrestle-R/spotify-tui'
+version='0.5.4'
 destination='./spotify-tui-linux'
 dry_run=false
 work_dir=''

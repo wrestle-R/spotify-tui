@@ -54,12 +54,18 @@ export function InstallSoloist() {
   const { platform } = useContext(PlatformContext);
   const archive = platform === "mac" ? "soloist_release_osx_arm64.tar.gz" : "soloist_release_x86_64.tar.gz";
   return <>
+    <p>Run this command to download Soloist directly from Spotify. It checks that the player starts, saves its location and keeps your sign-in and pairing data.</p>
+    <Code label="Install or repair Soloist">~/.local/bin/spotify-tui install-soloist</Code>
+    <p>In the player, press <kbd>S</kbd> for setup and <kbd>I</kbd> to install a missing Soloist.</p>
+    <details><summary>Prefer a manual install?</summary>
     <p>Open <a href="https://developer.spotify.com/documentation/soloist/reference/downloads-and-updates">Spotify’s official Soloist downloads ↗</a> and download <strong>{platform === "mac" ? "Apple Silicon Mac (arm64)" : "x86_64 Linux"}</strong> to your <code>Downloads</code> folder. Soloist is Spotify’s audio engine and is downloaded separately.</p>
     <p>The expected filename is <code>{archive}</code>. These commands extract it into a stable location, then check it starts:</p>
     <Code label="Install official audio engine">{String.raw`mkdir -p "$HOME/.local/lib/spotify-soloist" && \
   tar -xzf "$HOME/Downloads/${archive}" \
     -C "$HOME/.local/lib/spotify-soloist" && \
   "$HOME/.local/lib/spotify-soloist/soloist" --version`}</Code>
-    <p>If your browser saved the archive elsewhere, adjust the path after <code>-xzf</code>. Continue when Soloist prints its version. Its location must stay the same after setup.</p>
+    <p>If your browser saved the archive elsewhere, adjust the path after <code>-xzf</code>. Continue when Soloist prints its version. Save the path with this command.</p>
+    <Code label="Set audio engine path">~/.local/bin/spotify-tui setup --soloist-path "$HOME/.local/lib/spotify-soloist/soloist"</Code>
+    </details>
   </>;
 }

@@ -88,6 +88,8 @@ type Model struct {
 	player                                     ipc.State
 	help, connecting, busy, demo               bool
 	loginCancel, dataCancel, playerCancel      context.CancelFunc
+	installCancel                              context.CancelFunc
+	installing, missingSoloist                 bool
 }
 
 func New(c config.Config, p config.Paths, a *auth.Manager, library Library, player Player) Model {
@@ -96,7 +98,7 @@ func New(c config.Config, p config.Paths, a *auth.Manager, library Library, play
 	m.loadHistory()
 	if c.ClientID == "" {
 		m.inputMode = "setup"
-		m.status = "Paste the public client ID from your Spotify Developer app."
+		m.status = ""
 	}
 	return m
 }
@@ -218,6 +220,7 @@ func (m *Model) connect() tea.Cmd {
 		m.notify("Player is already connecting. You can keep browsing.", "info")
 		return nil
 	}
+	m.refreshSoloist()
 	m.connecting = true
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	m.playerCancel = cancel
@@ -270,7 +273,7 @@ func (m *Model) perform(label string, commands ...playerCommand) tea.Cmd {
 			}
 			select {
 			case <-readyCtx.Done():
-				return actionMsg{err: fmt.Errorf("Player sign-in isn't ready. Press c to restart it; first-time setup also needs Spotify device pairing.")}
+				return actionMsg{err: fmt.Errorf("Select Spotify TUI Local in Spotify. Press S for setup.")}
 			case <-time.After(150 * time.Millisecond):
 			}
 		}
@@ -331,6 +334,9 @@ func (m *Model) openView(view, title, value string, force bool) tea.Cmd {
 	return m.loadRowsContext(ctx, view, value, m.generation)
 }
 func (m *Model) cancelWork() {
+	if m.installCancel != nil {
+		m.installCancel()
+	}
 	if m.updateCancel != nil {
 		m.updateCancel()
 	}
@@ -346,6 +352,16 @@ func (m *Model) cancelWork() {
 }
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case soloistInstalledMsg:
+		m.installing = false
+		m.installCancel = nil
+		if msg.err != nil {
+			m.notify("Try spotify-tui install-soloist", "error")
+			return m, nil
+		}
+		m.Cfg.SoloistPath = msg.path
+		m.missingSoloist = false
+		m.notify("Soloist installed. Press c to connect.", "success")
 	case updateCheckedMsg:
 		if msg.err != nil {
 			m.updateNotice = "Updates unavailable · Ctrl-U retry"
@@ -465,7 +481,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			m.notify(msg.err.Error(), "error")
 		} else {
-			m.notify("Player started. Select a song and press Enter.", "success")
+			m.notify("Player started. Choose Spotify TUI Local if unpaired.", "success")
 		}
 		return m.with(m.pollPlayer())
 	case loginMsg:

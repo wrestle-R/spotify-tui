@@ -18,6 +18,9 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.cancelWork()
 		return m, tea.Quit
 	}
+	if m.inputMode == "guide" {
+		return m.setupKey(msg)
+	}
 	if key == "ctrl+u" {
 		return m.with(m.requestUpdate())
 	}
@@ -160,6 +163,10 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.with(m.perform("Repeat "+mode, playerCommand{"repeat_track", map[string]any{"enabled": false}}, playerCommand{"repeat_context", map[string]any{"enabled": mode == "context"}}, playerCommand{"repeat_track", map[string]any{"enabled": mode == "track"}}))
 	case "R", "ctrl+r":
 		return m.with(m.refresh())
+	case "S":
+		if !m.demo {
+			m.openSetup()
+		}
 	case "L":
 		if m.demo {
 			m.notify("Demo uses sample music. Run without --demo to connect your own account.", "info")
@@ -246,13 +253,13 @@ func (m Model) editInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.cursor = start
 	case "enter":
 		value := strings.TrimSpace(m.input)
-		if value == "" {
+		if value == "" && m.inputMode != "setup" {
 			m.notify("Type a song or artist first, or Esc to cancel.", "info")
 			return m, nil
 		}
 		if m.inputMode == "setup" {
 			if len(value) != 32 || strings.IndexFunc(value, func(r rune) bool { return !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F') }) >= 0 {
-				m.notify("Use the 32-character public client ID from Spotify Developer settings.", "error")
+				m.notify("Use a 32-digit hexadecimal client ID.", "error")
 				return m, nil
 			}
 			m.Cfg.ClientID = value
@@ -261,10 +268,10 @@ func (m Model) editInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			m.Auth.Config = m.Cfg
-			m.inputMode = ""
+			m.openSetup()
 			m.input = ""
 			m.cursor = 0
-			m.notify("Client ID saved. Press L to sign in through your browser.", "success")
+			m.notify("Client ID saved. Press L to sign in.", "success")
 		} else {
 			m.inputMode = ""
 			m.input = ""

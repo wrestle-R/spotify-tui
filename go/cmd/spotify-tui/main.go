@@ -18,6 +18,7 @@ import (
 	"github.com/wrestle-R/Spotify-Tui/go/internal/desktop"
 	"github.com/wrestle-R/Spotify-Tui/go/internal/ipc"
 	"github.com/wrestle-R/Spotify-Tui/go/internal/mpris"
+	"github.com/wrestle-R/Spotify-Tui/go/internal/soloist"
 	"github.com/wrestle-R/Spotify-Tui/go/internal/spotify"
 	"github.com/wrestle-R/Spotify-Tui/go/internal/tray"
 	"github.com/wrestle-R/Spotify-Tui/go/internal/ui"
@@ -25,7 +26,7 @@ import (
 	"golang.org/x/term"
 )
 
-var version = "0.5.3"
+var version = "0.5.4"
 
 const helpText = `Spotify TUI (Go interface + Rust helper)
 
@@ -34,6 +35,7 @@ Commands:
   setup --client-id ID [--soloist-path PATH] [--helper-path PATH]
         [--allow-file-token]  Explicit owner-only plaintext credential fallback
   login [--no-browser]      Browser PKCE authorization for library/search
+  install-soloist          Install or repair Soloist from Spotify for this user
   provider-key             Save a personal Soloist API key securely
   connect                  Start/connect the local playback helper
   open                     Focus or open the Linux terminal player
@@ -158,6 +160,18 @@ func run() error {
 			}
 			fmt.Println("Signed in for library/search. Soloist pairing is separate.")
 			return nil
+		case "install-soloist":
+			if len(args) != 1 {
+				return errors.New("usage: spotify-tui install-soloist")
+			}
+			fmt.Println("Downloading Soloist from Spotify.")
+			path, e := soloist.Install(context.Background(), p)
+			if e != nil {
+				return fmt.Errorf("%w\nManual download: %s", e, soloist.Downloads)
+			}
+			fmt.Println("Installed Soloist at", path)
+			fmt.Println("Press S in the player for setup. If you already have a key saved, run spotify-tui connect.")
+			return nil
 		case "provider-key":
 			fmt.Print("Personal Soloist API key (hidden): ")
 			b, e := term.ReadPassword(int(os.Stdin.Fd()))
@@ -254,8 +268,11 @@ func run() error {
 			fmt.Println("Tray host available:", tray.Available(), "tray running:", tray.Running())
 			fmt.Println("Config:", filepath.Join(p.Config, "config.json"))
 			fmt.Println("Client ID configured:", cfg.ClientID != "")
-			_, e := exec.LookPath(cfg.SoloistPath)
-			fmt.Println("Soloist executable available:", e == nil)
+			_, soloistErr := exec.LookPath(cfg.SoloistPath)
+			fmt.Println("Soloist executable available:", soloistErr == nil)
+			if soloistErr != nil {
+				fmt.Printf("Soloist not found at %q. Run spotify-tui install-soloist\n", cfg.SoloistPath)
+			}
 			fmt.Println("MPRIS: org.mpris.MediaPlayer2.spotify_tui (Linux)")
 			fmt.Println("Socket:", player.Socket)
 			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -264,6 +281,11 @@ func run() error {
 			fmt.Println("Helper reachable:", e == nil)
 			if e == nil {
 				fmt.Println("Provider connected:", s.Connected, "paired:", s.LoggedIn)
+				if s.Connected && !s.LoggedIn {
+					fmt.Println("Select Spotify TUI Local in Spotify’s device picker.")
+				}
+			} else if soloistErr == nil {
+				fmt.Println("Run spotify-tui connect to start playback.")
 			}
 			return nil
 		case "check-account":

@@ -55,7 +55,7 @@ func (m Model) playerLabel() string {
 		return "connecting…"
 	}
 	if !m.player.Connected {
-		return "player not started"
+		return "S setup · c connect"
 	}
 	if !m.player.LoggedIn {
 		return "pairing needed"
@@ -76,6 +76,12 @@ func (m Model) View() string {
 	if w < 40 || h < 15 {
 		return bounded([]string{"spotify tui", "Please resize to 40 columns × 15 rows.", "Tab switches panes · Esc goes back", "q quits · Q stops audio and quits"}, w, h)
 	}
+	switch m.inputMode {
+	case "setup":
+		return m.accountView()
+	case "guide":
+		return m.setupView()
+	}
 	if m.help {
 		return m.helpView()
 	}
@@ -94,10 +100,6 @@ func (m Model) View() string {
 		heading = active.Render(" spotify tui ")
 	}
 	lines := []string{heading + strings.Repeat(" ", max(1, w-lipgloss.Width(heading)-len(badge)-1)) + muted.Render(badge)}
-	if m.inputMode == "setup" {
-		lines = append(lines, "", bright.Render("Connect your Spotify account"), "", "Paste your public Spotify Developer client ID:", m.inputLine(w), "", plainFit(m.status, w), "", "Callback: "+spotify.Clean(m.Cfg.RedirectURI), "", "Enter save · Ctrl-C quit")
-		return bounded(lines, w, h)
-	}
 	search := muted.Render(" / ") + "Search songs and artists"
 	if m.inputMode == "search" {
 		search = active.Render(" / ") + m.inputLine(w-3) + muted.Render("  Enter search · Esc cancel")

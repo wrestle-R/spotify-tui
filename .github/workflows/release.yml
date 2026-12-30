@@ -56,7 +56,7 @@ jobs:
           make check
           cargo test --manifest-path rust/Cargo.toml --locked
       - name: Build native executable pair
-        run: make build VERSION=0.5.3
+        run: make build VERSION=0.5.4
       - name: Sign Apple Silicon executables for native execution
         if: runner.os == 'macOS'
         run: |
@@ -72,7 +72,7 @@ jobs:
         run: cd go && dbus-run-session -- env SPOTIFY_TUI_TEST_DBUS=1 go test -race -count=1 ./internal/mpris
       - name: Native archive, downloader and installer checks
         run: |
-          python3 scripts/release.py package --version 0.5.3
+          python3 scripts/release.py package --version 0.5.4
           python3 scripts/tests/test-release.py
       - name: Actual installed terminal walkthrough
         shell: bash
@@ -86,16 +86,12 @@ jobs:
       - name: Check official provider starts on this architecture
         shell: bash
         run: |
-          if [[ "${{ runner.os }}" == macOS ]]; then
-            url=https://soloist-builds.spotifycdn.com/soloist_release_osx_arm64.tar.gz
-          else
-            url=https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz
-          fi
-          mkdir -p "$RUNNER_TEMP/provider-check"
-          curl -fL --max-time 120 "$url" -o "$RUNNER_TEMP/provider.tar.gz"
-          tar -xzf "$RUNNER_TEMP/provider.tar.gz" -C "$RUNNER_TEMP/provider-check"
-          "$RUNNER_TEMP/provider-check/soloist" --version
-          # Provider is not bundled, uploaded, paired or started for playback.
+          export XDG_DATA_HOME="$RUNNER_TEMP/provider-check/data"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/provider-check/config"
+          dist/spotify-tui install-soloist
+          "$XDG_DATA_HOME/spotify-tui/bin/soloist" --version
+          dist/spotify-tui doctor | grep -F 'Soloist executable available: true'
+          # Provider is never bundled, uploaded, paired or started for playback.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: matrix.publish
         with:

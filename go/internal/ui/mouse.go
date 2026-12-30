@@ -24,7 +24,7 @@ func (m Model) controlLine() string {
 	return strings.Join(labels, " ")
 }
 func (m Model) updateMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
-	if m.width < 40 || m.height < 15 || m.inputMode == "setup" {
+	if m.width < 40 || m.height < 15 || m.inputMode == "setup" || m.inputMode == "guide" {
 		return m, nil
 	}
 	if msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelDown {

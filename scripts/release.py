@@ -16,8 +16,8 @@ import tarfile
 import tempfile
 import urllib.request
 
-VERSION = "0.5.3"
-REPOSITORY = "wrestle-R/spotify-tui-rdp"
+VERSION = "0.5.4"
+REPOSITORY = "wrestle-R/spotify-tui"
 BINARIES = ("spotify-tui", "spotify-tui-playback")
 LIMIT = 128 * 1024 * 1024
 
@@ -33,7 +33,7 @@ def target():
 
 def valid_version(version):
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
-        raise ValueError("Expected a stable version such as 0.5.3")
+        raise ValueError("Expected a stable version such as 0.5.4")
     return version
 
 

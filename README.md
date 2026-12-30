@@ -8,18 +8,18 @@ Go for the TUI, Rust for the local playback helper. **Linux x86_64 and Apple Sil
 
 Actual terminal capture of `--demo`, using generic sample playlists and songs. The demo produces no audio and reads no account data.
 
-[What's new](CHANGELOG.md) · [Full release details](docs/releases/v0.5.3.md)
+[What's new](CHANGELOG.md) · [Full release details](docs/releases/v0.5.4.md)
 
 ## Download
 
-**[Download for Linux x86_64](https://github.com/wrestle-R/spotify-tui-rdp/releases/download/v0.5.3/spotify-tui_0.5.3_linux_amd64.tar.gz)** · **[Download for Apple Silicon Mac](https://github.com/wrestle-R/spotify-tui-rdp/releases/download/v0.5.3/spotify-tui_0.5.3_darwin_arm64.tar.gz)** · [Release notes and checksums](https://github.com/wrestle-R/spotify-tui-rdp/releases/tag/v0.5.3)
+**[Download for Linux x86_64](https://github.com/wrestle-R/spotify-tui/releases/download/v0.5.4/spotify-tui_0.5.4_linux_amd64.tar.gz)** · **[Download for Apple Silicon Mac](https://github.com/wrestle-R/spotify-tui/releases/download/v0.5.4/spotify-tui_0.5.4_darwin_arm64.tar.gz)** · [Release notes and checksums](https://github.com/wrestle-R/spotify-tui/releases/tag/v0.5.4)
 
 The archive includes the TUI, Rust helper and local installer. Linux needs glibc 2.39+; Mac needs Apple Silicon and macOS 15+. Both need a Premium account and separate [Soloist setup](docs/SETUP.md#local-playback-through-official-soloist). Soloist comes from Spotify and isn't bundled here. macOS binaries are ad-hoc signed, not Apple-notarized.
 
 The repo and downloads are public:
 
 ```bash
-curl -fL https://github.com/wrestle-R/spotify-tui-rdp/releases/download/v0.5.3/download.py -o download.py
+curl -fL https://github.com/wrestle-R/spotify-tui/releases/download/v0.5.4/download.py -o download.py
 less download.py
 python3 download.py download --destination ./spotify-tui-download
 bash ./spotify-tui-download/install.sh
@@ -36,16 +36,20 @@ Try the keyboard flow without an account:
 
 ## First run
 
-Use your own Spotify Developer application's public client ID, register `http://127.0.0.1:43821/callback`, then:
+Open `spotify-tui` and follow the prompts. **S** brings setup back. **L** signs you in through your browser. If Soloist is missing, press **I** in setup to download it directly from Spotify.
+
+Prefer the terminal commands? Register `http://127.0.0.1:43821/callback` in your [Spotify Developer app](https://developer.spotify.com/dashboard) and use its public client ID.
 
 ```bash
-~/.local/bin/spotify-tui setup --client-id YOUR_PUBLIC_CLIENT_ID --soloist-path /absolute/path/to/soloist
+~/.local/bin/spotify-tui setup --client-id YOUR_PUBLIC_CLIENT_ID
 ~/.local/bin/spotify-tui login
+~/.local/bin/spotify-tui install-soloist
 ~/.local/bin/spotify-tui provider-key
+~/.local/bin/spotify-tui connect
 ~/.local/bin/spotify-tui
 ```
 
-Sign-in happens in your normal browser. `provider-key` hides the key while you type. Select **Spotify TUI Local** in Spotify's device picker for the initial pairing; you can close the official player afterward. Full [setup instructions](docs/SETUP.md) cover verification, the keyring and pairing.
+Get a [personal Soloist key](https://developer.spotify.com/dashboard/soloist). `provider-key` hides it while you type. Select **Spotify TUI Local** in Spotify's device picker for the initial pairing; you can close the official player afterward. Full [setup instructions](docs/SETUP.md) cover verification, the keyring and pairing.
 
 Explore opens first with familiar songs. Click or press Enter to play; Ctrl-Right/Left skips next/previous. Hold **i** for the shortcut overlay (release to hide; **?** toggles it), including mouse controls and saved search history. Linux media keys and `playerctl -p spotify_tui` work through MPRIS. Spotify Autoplay follows Explore/search tracks when enabled in your account; after upgrading, `L` grants top-track access for Explore.
 

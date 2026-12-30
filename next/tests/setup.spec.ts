@@ -6,6 +6,8 @@ test('platform choice keeps downloads and Soloist instructions in sync', async (
   await expect(page.getByRole('button', { name: 'Mac Apple Silicon' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByText('Already downloaded it, or prefer a manual archive?').click();
   await expect(page.getByRole('link', { name: 'Download Apple Silicon archive' })).toHaveAttribute('href', /_darwin_arm64\.tar\.gz$/);
+  await expect(page.locator('#audio pre').filter({ hasText: 'install-soloist' })).toBeVisible();
+  await page.getByText('Prefer a manual install?').click();
   await expect(page.locator('#audio')).toContainText('soloist_release_osx_arm64.tar.gz');
   await expect(page.locator('#audio')).not.toContainText('soloist_release_x86_64.tar.gz');
   await page.getByRole('button', { name: 'Linux x86_64' }).click();

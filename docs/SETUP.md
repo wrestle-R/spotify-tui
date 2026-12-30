@@ -1,19 +1,18 @@
-# Platform note
+# Set up Spotify TUI
 
-# Run the development build
+Open `spotify-tui` for the first-run guide. Press **S** to return to setup and **Esc** to browse. You can try the controls without signing in with `spotify-tui --demo`.
 
-## Build
+## Repair missing audio
 
-From `/home/rdp/Desktop/code/Spotify-Tui`:
+If a folder containing Soloist was moved or deleted, press **S**, then **I** to install a new copy directly from Spotify. After installation, press **c**. You can also run the following commands with the player closed.
 
 ```bash
-make build
-./dist/spotify-tui --help
-./dist/spotify-tui doctor
-./dist/spotify-tui
+spotify-tui install-soloist
+spotify-tui connect
+spotify-tui doctor
 ```
 
-Requires Go and Rust/Cargo. The build creates both executables in `dist/`. Credentials and runtime state live in private XDG directories, outside this source checkout. No `.env` file is needed.
+The installer checks that the new executable starts before replacing the managed copy in `$XDG_DATA_HOME/spotify-tui/bin` (normally `~/.local/share/spotify-tui/bin`). It saves the new path and keeps the client ID, keys and pairing data. Restart an already running helper with `spotify-tui stop` followed by `spotify-tui connect` to use the new executable.
 
 ## Browser sign-in for library and search
 
@@ -27,14 +26,14 @@ Use your normal browser for Spotify verification. Embedded browsers can fail ver
 6. Run setup and login:
 
 ```bash
-./dist/spotify-tui setup --client-id YOUR_PUBLIC_CLIENT_ID
-./dist/spotify-tui login
+spotify-tui setup --client-id YOUR_PUBLIC_CLIENT_ID
+spotify-tui login
 ```
 
 The app launches your default system browser through `xdg-open`. If you prefer opening the URL yourself:
 
 ```bash
-./dist/spotify-tui login --no-browser
+spotify-tui login --no-browser
 ```
 
 Keep that command running, open the printed URL in your normal browser on the same machine, and approve the requested read-only library/playlist access. Authorization returns to the local callback. The terminal confirms success only after the code exchange and credential save succeed. No password is entered into the TUI.
@@ -47,13 +46,13 @@ Credentials use the desktop keyring. If no usable keyring exists and you conscio
 
 Web API sign-in above supplies library/search access. Soloist has separate pairing and an individual provider key.
 
-1. Obtain the Linux x86_64 build from [Spotify's official Soloist downloads](https://developer.spotify.com/documentation/soloist/reference/downloads-and-updates). This repository does not redistribute that binary.
-2. Put `soloist` on PATH or supply its absolute path during setup.
-3. Generate your personal Soloist API key in Spotify's developer dashboard. Keep it private.
+1. Press **I** in setup or run `spotify-tui install-soloist`. Spotify TUI downloads the Linux x86_64 or Apple Silicon archive over HTTPS and checks the executable with `--version`. Spotify TUI does not bundle Soloist.
+2. For a manual install instead, use [Spotify's official downloads](https://developer.spotify.com/documentation/soloist/reference/downloads-and-updates). Extract the matching build outside your checkout, then run `spotify-tui setup --soloist-path /absolute/path/to/soloist` after saving your client ID.
+3. Generate your [personal Soloist API key](https://developer.spotify.com/dashboard/soloist) with your Premium account. Keep it private.
 4. Save it through the hidden input:
 
 ```bash
-./dist/spotify-tui provider-key
+spotify-tui provider-key
 ```
 
 5. Launch the TUI and press `c`. The Rust helper starts Soloist with bounded playback cache and a loopback control interface.
@@ -99,6 +98,10 @@ playerctl -p spotify_tui volume 0.5
 ```
 
 `Q`, `stop`, logout and updates stop the media bridge. It needs the current user's D-Bus session and a paired local player. External controls report provider errors; a dispatched option change may still depend on the active Spotify context's available actions.
+
+## Development build
+
+Run `make build` at the repository root with Go and Rust installed. Both executables land in `dist/`. Use `./dist/spotify-tui` in place of `spotify-tui` above. No environment file is needed.
 
 ## Tests
 
