@@ -16,13 +16,15 @@ func (m Model) sideWidth() int {
 	}
 	return min(32, max(24, m.width/4))
 }
-func (m Model) controlLine() string {
+
+var controlLabels = func() string {
 	labels := make([]string, 0, len(controls))
 	for _, c := range controls {
 		labels = append(labels, "["+c.label+"]")
 	}
 	return strings.Join(labels, " ")
-}
+}()
+
 func (m Model) updateMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	if m.width < 40 || m.height < 15 || m.inputMode == "setup" || m.inputMode == "guide" {
 		return m, nil

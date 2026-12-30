@@ -495,7 +495,7 @@ dependencies = [
 
 [[package]]
 name = "spotify-tui-playback"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "fs2",
  "futures-util",

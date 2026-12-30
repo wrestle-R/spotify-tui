@@ -13,7 +13,7 @@ import (
 
 func TestExploreAndCompactGuide(t *testing.T) {
 	m := NewDemo()
-	if m.view != "explore" || m.sideLabels()[0] != "Explore" {
+	if m.view != "explore" || m.sideLabel(0) != "Explore" {
 		t.Fatal("Explore isn't first")
 	}
 	m, _ = runeKey(m, 'i')

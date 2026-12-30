@@ -1,6 +1,6 @@
 # macOS setup and verification
 
-Spotify TUI v0.5.4 targets **Apple Silicon (arm64), macOS 15 or later**. Intel Macs
+Spotify TUI v0.5.5 targets **Apple Silicon (arm64), macOS 15 or later**. Intel Macs
 are not supported by this release. The matching official Soloist download is listed
 on [Spotify's platform downloads](https://developer.spotify.com/documentation/soloist/reference/downloads-and-updates).
 
@@ -9,7 +9,7 @@ on [Spotify's platform downloads](https://developer.spotify.com/documentation/so
 Python 3.9+ is required for the installer/downloader. Go, Rust, GNU coreutils and
 Linux `flock` are not required to use the downloaded release. Python is not needed
 to run the installed terminal player. Use the portable download command in
-[v0.5.4](releases/v0.5.4.md#downloads), then verify:
+[v0.5.5](releases/v0.5.5.md#downloads), then verify:
 
 ```bash
 ~/.local/bin/spotify-tui version
@@ -17,7 +17,7 @@ to run the installed terminal player. Use the portable download command in
 ~/.local/bin/spotify-tui --demo
 ```
 
-Both binaries must report 0.5.4. Add `~/.local/bin` to your shell PATH if you want
+Both binaries must report 0.5.5. Add `~/.local/bin` to your shell PATH if you want
 to run commands without the full path. The installer does not rewrite shell files.
 It keeps previous build directories under `~/.local/lib/spotify-tui/` for rollback.
 

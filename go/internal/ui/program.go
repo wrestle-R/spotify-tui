@@ -126,17 +126,19 @@ func (t terminalModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	t.model = next.(Model)
 	return t, terminalCommand(cmd)
 }
+
+var namedKeys = map[string]legacy.KeyType{
+	"enter": legacy.KeyEnter, "esc": legacy.KeyEsc, "escape": legacy.KeyEsc, "tab": legacy.KeyTab, "shift+tab": legacy.KeyShiftTab, "backspace": legacy.KeyBackspace, "delete": legacy.KeyDelete,
+	"up": legacy.KeyUp, "down": legacy.KeyDown, "left": legacy.KeyLeft, "right": legacy.KeyRight, "home": legacy.KeyHome, "end": legacy.KeyEnd, "pgup": legacy.KeyPgUp, "pgdown": legacy.KeyPgDown,
+	"ctrl+left": legacy.KeyCtrlLeft, "ctrl+right": legacy.KeyCtrlRight, "f1": legacy.KeyF1, "space": legacy.KeySpace,
+}
+
 func legacyKey(key tea.Key) (legacy.KeyMsg, bool) {
 	name := key.Keystroke()
 	if len(name) == 6 && name[:5] == "ctrl+" && name[5] >= 'a' && name[5] <= 'z' {
 		return legacy.KeyMsg{Type: legacy.KeyType(name[5] - 'a' + 1)}, true
 	}
-	keys := map[string]legacy.KeyType{
-		"enter": legacy.KeyEnter, "esc": legacy.KeyEsc, "escape": legacy.KeyEsc, "tab": legacy.KeyTab, "shift+tab": legacy.KeyShiftTab, "backspace": legacy.KeyBackspace, "delete": legacy.KeyDelete,
-		"up": legacy.KeyUp, "down": legacy.KeyDown, "left": legacy.KeyLeft, "right": legacy.KeyRight, "home": legacy.KeyHome, "end": legacy.KeyEnd, "pgup": legacy.KeyPgUp, "pgdown": legacy.KeyPgDown,
-		"ctrl+left": legacy.KeyCtrlLeft, "ctrl+right": legacy.KeyCtrlRight, "f1": legacy.KeyF1, "space": legacy.KeySpace,
-	}
-	if value, ok := keys[name]; ok {
+	if value, ok := namedKeys[name]; ok {
 		return legacy.KeyMsg{Type: value}, true
 	}
 	if name == "alt+left" {

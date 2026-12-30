@@ -35,6 +35,12 @@ type Track struct {
 }
 
 func (t Track) Artist() string {
+	switch len(t.Artists) {
+	case 0:
+		return ""
+	case 1:
+		return Clean(t.Artists[0].Name)
+	}
 	names := make([]string, 0, len(t.Artists))
 	for _, a := range t.Artists {
 		names = append(names, Clean(a.Name))
@@ -74,15 +80,16 @@ type Authorizer interface {
 	InvalidateIf(string)
 }
 type Client struct {
-	Auth        Authorizer
-	HTTP        *http.Client
-	BaseURL     string
-	CacheDir    string
-	mu          sync.Mutex
-	cooldown    time.Time
-	account     string
-	ownerIDs    []string
-	requestGate chan struct{}
+	Auth              Authorizer
+	HTTP              *http.Client
+	BaseURL           string
+	CacheDir          string
+	mu                sync.Mutex
+	cooldown          time.Time
+	account           string
+	accountGeneration uint64
+	ownerIDs          []string
+	requestGate       chan struct{}
 }
 
 func New(a *auth.Manager, p config.Paths) *Client {
@@ -159,6 +166,7 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 func (c *Client) Account(ctx context.Context) (string, error) {
 	c.mu.Lock()
 	a := c.account
+	generation := c.accountGeneration
 	c.mu.Unlock()
 	if a != "" {
 		return a, nil
@@ -180,13 +188,23 @@ func (c *Client) Account(ctx context.Context) (string, error) {
 	sum := sha256.Sum256([]byte(a))
 	a = hex.EncodeToString(sum[:16])
 	c.mu.Lock()
+	if generation != c.accountGeneration {
+		c.mu.Unlock()
+		return "", context.Canceled
+	}
 	c.account = a
 	c.ownerIDs = []string{user.ID, user.AccountID}
 	c.mu.Unlock()
 	return a, nil
 }
 
-func (c *Client) ResetAccount() { c.mu.Lock(); c.account = ""; c.ownerIDs = nil; c.mu.Unlock() }
+func (c *Client) ResetAccount() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.accountGeneration++
+	c.account = ""
+	c.ownerIDs = nil
+}
 func (c *Client) CanReadPlaylistItems(p Playlist) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -286,29 +304,45 @@ func (c *Client) StreamTracks(ctx context.Context, id string, emit func([]Track)
 	if err != nil {
 		return fallback(err)
 	}
-	appendPage(first)
 	if first.Total > 100000 {
 		return Collection{}, errors.New("collection safety limit reached")
 	}
-	if first.Total > len(first.Items) && first.Next != nil && *first.Next != "" && len(first.Items) == 50 {
+	parallel := first.Total > len(first.Items) && first.Next != nil && *first.Next != "" && len(first.Items) == 50
+	if parallel {
+		// Avoid repeated copies without reserving unbounded space for a remote size hint.
+		result.Tracks = make([]Track, 0, min(first.Total, 20000))
+	}
+	appendPage(first)
+	if parallel {
+		fetchBatch := func(offset int) (trackPage, error) {
+			page, err := fetch(offset)
+			if err == nil && len(page.Items) == 0 {
+				err = errors.New("Spotify returned an empty collection batch")
+			}
+			return page, err
+		}
 		for offset := 50; offset < first.Total; offset += 100 {
-			count := min(2, (first.Total-offset+49)/50)
-			pages := make([]trackPage, count)
-			errs := make([]error, count)
+			// Fetch one page ahead, but don't wait for it before showing the current page.
+			hasNext := offset+50 < first.Total
+			var next trackPage
+			var nextErr error
 			var group sync.WaitGroup
-			for i := 0; i < count; i++ {
-				group.Add(1)
-				go func(i int) { defer group.Done(); pages[i], errs[i] = fetch(offset + i*50) }(i)
+			if hasNext {
+				group.Go(func() { next, nextErr = fetchBatch(offset + 50) })
+			}
+			page, err := fetchBatch(offset)
+			if err == nil {
+				appendPage(page)
 			}
 			group.Wait()
-			for i, p := range pages {
-				if errs[i] != nil {
-					return fallback(errs[i])
-				}
-				if len(p.Items) == 0 {
-					return fallback(errors.New("Spotify returned an empty collection batch"))
-				}
-				appendPage(p)
+			if err != nil {
+				return fallback(err)
+			}
+			if nextErr != nil {
+				return fallback(nextErr)
+			}
+			if hasNext {
+				appendPage(next)
 			}
 		}
 	} else {

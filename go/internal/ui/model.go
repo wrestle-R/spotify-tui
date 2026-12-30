@@ -1,9 +1,10 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -141,34 +142,7 @@ func (m Model) loadRowsContext(parent context.Context, view, value string, gener
 			} else {
 				collection, err = m.Library.Tracks(ctx, "")
 			}
-			entries := append([]listeningEntry(nil), m.history.Listening...)
-			sort.SliceStable(entries, func(i, j int) bool { return entries[i].Plays > entries[j].Plays })
-			seen := map[string]bool{}
-			var tracks []spotify.Track
-			add := func(t spotify.Track) {
-				if t.CanPlay() && !seen[t.URI] && len(tracks) < 50 {
-					seen[t.URI] = true
-					tracks = append(tracks, t)
-				}
-			}
-			for _, t := range collection.Tracks {
-				add(t)
-			}
-			// Local favourites are useful even before the new Spotify scope is granted.
-			if collection.Warning != "" {
-				tracks = nil
-				seen = map[string]bool{}
-				for _, e := range entries {
-					add(e.Track)
-				}
-				for _, t := range collection.Tracks {
-					add(t)
-				}
-			} else {
-				for _, e := range entries {
-					add(e.Track)
-				}
-			}
+			tracks := exploreTracks(collection, m.history.Listening)
 			if len(tracks) > 0 {
 				err = nil
 			}
@@ -207,11 +181,57 @@ func (m Model) loadRowsContext(parent context.Context, view, value string, gener
 		return rowsMsg{generation: generation, tracks: items.Tracks, stale: items.Stale, warning: items.Warning, err: e}
 	}
 }
+
+// Keep the first occurrence of each playable song. Local favourites lead
+// when the account does not have the top-tracks permission.
+func exploreTracks(collection spotify.Collection, history []listeningEntry) []spotify.Track {
+	const limit = 50
+	size := min(limit, len(collection.Tracks)+len(history))
+	tracks := make([]spotify.Track, 0, size)
+	seen := make(map[string]bool, size)
+	add := func(t spotify.Track) {
+		if t.CanPlay() && !seen[t.URI] {
+			seen[t.URI] = true
+			tracks = append(tracks, t)
+		}
+	}
+	addRemote := func() {
+		for _, t := range collection.Tracks {
+			if len(tracks) == limit {
+				break
+			}
+			add(t)
+		}
+	}
+	if collection.Warning == "" {
+		addRemote()
+	}
+	if len(tracks) < limit && len(history) > 0 {
+		// Sort small indices rather than moving track metadata or mutating history.
+		order := make([]int, len(history))
+		for i := range order {
+			order[i] = i
+		}
+		slices.SortStableFunc(order, func(i, j int) int { return cmp.Compare(history[j].Plays, history[i].Plays) })
+		for _, i := range order {
+			if len(tracks) == limit {
+				break
+			}
+			add(history[i].Track)
+		}
+	}
+	if collection.Warning != "" {
+		addRemote()
+	}
+	return tracks
+}
+
 func (m Model) pollPlayer() tea.Cmd {
+	player := m.Player
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
-		s, e := m.Player.State(ctx)
+		s, e := player.State(ctx)
 		return playerMsg{s, e}
 	}
 }
@@ -294,8 +314,7 @@ func (m *Model) openView(view, title, value string, force bool) tea.Cmd {
 	if m.dataCancel != nil {
 		m.dataCancel()
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	m.dataCancel = cancel
+	m.dataCancel = nil
 	m.view = view
 	m.title = title
 	m.playlistID = ""
@@ -315,7 +334,8 @@ func (m *Model) openView(view, title, value string, force bool) tea.Cmd {
 	m.warning = ""
 	m.sidebar = false
 	if !force {
-		if old, ok := m.viewCache[viewKey(view, value)]; ok && time.Since(old.fetched) < 15*time.Minute {
+		key := viewKey(view, value)
+		if old, ok := m.viewCache[key]; ok && time.Since(old.fetched) < 15*time.Minute {
 			m.tracks = old.tracks
 			m.loadedAt = old.fetched
 			m.selected = old.selected
@@ -324,13 +344,15 @@ func (m *Model) openView(view, title, value string, force bool) tea.Cmd {
 			m.loading = false
 			m.loadingMore = false
 			old.used = time.Now()
-			m.viewCache[viewKey(view, value)] = old
+			m.viewCache[key] = old
 			m.notify(fmt.Sprintf("%d songs", len(m.tracks)), "info")
 			return nil
 		}
 	}
 	m.loadingMore = false
 	m.notify("Loading "+title+"…", "info")
+	ctx, cancel := context.WithCancel(context.Background())
+	m.dataCancel = cancel
 	return m.loadRowsContext(ctx, view, value, m.generation)
 }
 func (m *Model) cancelWork() {
@@ -523,13 +545,15 @@ func duration(ms int64) string {
 	ms = max(int64(0), ms)
 	return fmt.Sprintf("%d:%02d", ms/60000, (ms/1000)%60)
 }
-func (m Model) sideCount() int { return len(m.playlists) + 3 }
-func (m Model) sideLabels() []string {
-	labels := []string{"Explore", "Liked songs", "Search Spotify"}
-	for _, p := range m.playlists {
-		labels = append(labels, p.Name)
+
+var libraryLabels = [...]string{"Explore", "Liked songs", "Search Spotify"}
+
+func (m Model) sideCount() int { return len(m.playlists) + len(libraryLabels) }
+func (m Model) sideLabel(i int) string {
+	if i < len(libraryLabels) {
+		return libraryLabels[i]
 	}
-	return labels
+	return m.playlists[i-len(libraryLabels)].Name
 }
 func (m Model) pageSize() int { return m.bodyRows() }
 func (m *Model) move(delta int) {
@@ -567,7 +591,7 @@ func (m *Model) activateSide() tea.Cmd {
 	case 2:
 		m.search()
 	default:
-		i := m.sideSelection - 3
+		i := m.sideSelection - len(libraryLabels)
 		if i >= 0 && i < len(m.playlists) {
 			p := m.playlists[i]
 			if m.view == "playlist" && m.playlistID == p.ID && !m.loading && m.rowError == "" {

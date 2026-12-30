@@ -2,13 +2,26 @@
 
 Features and fixes, grouped by release series, newest first. Full details, upgrade instructions and validation live on each version's page. GitHub hosts the Linux and Apple Silicon Mac downloads.
 
-**Latest stable: [v0.5.4](#v054)** · Stable releases only
+**Latest stable: [v0.5.5](#v055)** · Stable releases only
 
-[Download archive ↗](https://github.com/wrestle-R/spotify-tui/releases/tag/v0.5.4)
+[Download archive ↗](https://github.com/wrestle-R/spotify-tui/releases/tag/v0.5.5)
 
 ## 0.5.x
 
 **Explore, proper next/previous and desktop media controls**
+
+<a id="v055"></a>
+
+### v0.5.5
+
+31 December 2026 · **Stable** · Linux x86_64 and Apple Silicon macOS
+
+- Scroll large libraries and paste long searches with less work on each redraw.
+- See the next batch of songs as soon as it arrives, even if a later batch is still loading.
+- Keep smaller collections cached after opening a playlist with more than 20,000 songs.
+- Keep accents attached to letters when a long search scrolls, and ignore late account responses after a new sign-in.
+
+[Full details](docs/releases/v0.5.5.md)
 
 <a id="v054"></a>
 

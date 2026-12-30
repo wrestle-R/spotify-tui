@@ -2,16 +2,17 @@ package ui
 
 import (
 	"fmt"
-	tea "github.com/charmbracelet/bubbletea"
 	"strings"
 	"unicode/utf8"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/wrestle-R/Spotify-Tui/go/internal/spotify"
 )
 
 var (
+	background    = lipgloss.NewStyle().Background(lipgloss.Color("#121212"))
 	accent        = lipgloss.Color("#1ED760")
 	muted         = lipgloss.NewStyle().Foreground(lipgloss.Color("#A7A7A7"))
 	bright        = lipgloss.NewStyle().Foreground(lipgloss.Color("#F5F5F5"))
@@ -27,11 +28,32 @@ func clip(s string, width int) string {
 	return ansi.Truncate(s, width, "…")
 }
 func fit(s string, width int) string {
-	s = clip(s, width)
-	return s + strings.Repeat(" ", max(0, width-lipgloss.Width(s)))
+	if width <= 0 {
+		return ""
+	}
+	n := ansi.StringWidth(s)
+	if n > width {
+		s = clip(s, width)
+		n = ansi.StringWidth(s)
+	}
+	return s + strings.Repeat(" ", max(0, width-n))
 }
-func plainFit(s string, width int) string { return fit(spotify.Clean(s), width) }
-func (m Model) bodyRows() int             { return max(1, m.height-10) }
+func plainFit(s string, width int) string {
+	// Printable ASCII needs no sanitizing or grapheme measurement.
+	for i := 0; i < len(s); i++ {
+		if s[i] < ' ' || s[i] > '~' {
+			return fit(spotify.Clean(s), width)
+		}
+	}
+	if width <= 0 {
+		return ""
+	}
+	if len(s) > width {
+		return s[:width-1] + "…"
+	}
+	return s + strings.Repeat(" ", width-len(s))
+}
+func (m Model) bodyRows() int { return max(1, m.height-10) }
 func (m *Model) ensureVisible() {
 	size := m.bodyRows()
 	m.selected = max(0, min(m.selected, max(0, len(m.tracks)-1)))
@@ -96,15 +118,18 @@ func (m Model) View() string {
 	if m.busy {
 		badge = "working…"
 	}
-	if lipgloss.Width(heading)+len(badge)+3 > w {
+	headingWidth := ansi.StringWidth(heading)
+	if headingWidth+len(badge)+3 > w {
 		heading = active.Render(" spotify tui ")
+		headingWidth = ansi.StringWidth(heading)
 	}
-	lines := []string{heading + strings.Repeat(" ", max(1, w-lipgloss.Width(heading)-len(badge)-1)) + muted.Render(badge)}
+	lines := make([]string, 0, h)
+	lines = append(lines, fit(heading+strings.Repeat(" ", max(1, w-headingWidth-len(badge)-1))+muted.Render(badge), w))
 	search := muted.Render(" / ") + "Search songs and artists"
 	if m.inputMode == "search" {
 		search = active.Render(" / ") + m.inputLine(w-3) + muted.Render("  Enter search · Esc cancel")
 	}
-	lines = append(lines, fit(search, w), "")
+	lines = append(lines, fit(search, w), strings.Repeat(" ", w))
 	sideW := m.sideWidth()
 	trackW := w
 	if sideW > 0 {
@@ -144,18 +169,21 @@ func (m Model) View() string {
 	} else {
 		lines = append(lines, paneTitle(rightTitle, true, w))
 	}
-	labels := m.sideLabels()
+	divider := ""
+	if sideW > 0 {
+		divider = muted.Render(" │ ")
+	}
 	for row := 0; row < m.bodyRows(); row++ {
 		left := func(width int) string {
 			i := m.sideOffset + row
-			if i >= len(labels) {
+			if i >= m.sideCount() {
 				return strings.Repeat(" ", width)
 			}
 			marker := "  "
 			if i == m.sideSelection {
 				marker = "› "
 			}
-			text := plainFit(marker+labels[i], width)
+			text := plainFit(marker+m.sideLabel(i), width)
 			if i == m.sideSelection && m.sidebar {
 				return selectedStyle.Render(text)
 			}
@@ -165,7 +193,7 @@ func (m Model) View() string {
 			return muted.Render(text)
 		}
 		if sideW > 0 {
-			lines = append(lines, left(sideW)+muted.Render(" │ ")+m.trackLine(row, trackW))
+			lines = append(lines, left(sideW)+divider+m.trackLine(row, trackW))
 		} else if m.sidebar {
 			lines = append(lines, left(w))
 		} else {
@@ -204,7 +232,7 @@ func (m Model) View() string {
 	if m.player.DurationMS > 0 {
 		filled = min(barW, int(position*int64(barW)/m.player.DurationMS))
 	}
-	lines = append(lines, active.Render(strings.Repeat("━", filled))+muted.Render(strings.Repeat("─", barW-filled))+"  "+muted.Render(clock))
+	lines = append(lines, fit(active.Render(strings.Repeat("━", filled))+muted.Render(strings.Repeat("─", barW-filled))+"  "+muted.Render(clock), w))
 	shuffle := "off"
 	if m.player.Shuffle {
 		shuffle = "on"
@@ -220,8 +248,10 @@ func (m Model) View() string {
 	} else {
 		lines = append(lines, muted.Render(plainFit(notice, w)))
 	}
-	lines = append(lines, muted.Render(plainFit(m.controlLine(), w)))
-	return bounded(lines, w, h)
+	lines = append(lines, muted.Render(plainFit(controlLabels, w)))
+	// Pane rows and controls already fill their columns. Avoid measuring the
+	// whole ANSI-styled screen a second time on every keypress.
+	return renderLines(lines)
 }
 func (m Model) inputLine(width int) string {
 	runes := []rune(m.input)
@@ -229,9 +259,12 @@ func (m Model) inputLine(width int) string {
 	// Keep the cursor and nearby input visible even for a long pasted query.
 	before := string(runes[:cursor])
 	after := string(runes[cursor:])
-	for lipgloss.Width(before) > max(0, width-4) {
-		_, size := utf8.DecodeRuneInString(before)
-		before = before[size:]
+	// Remove whole graphemes and only measure each one once as it leaves.
+	excess := ansi.StringWidth(before) - max(0, width-4)
+	for excess > 0 && before != "" {
+		cluster, cells := ansi.FirstGraphemeCluster(before, ansi.GraphemeWidth)
+		before = before[len(cluster):]
+		excess -= cells
 	}
 	cursorChar := " "
 	if after != "" {
@@ -286,7 +319,7 @@ func (m Model) trackLine(row, width int) string {
 	}
 	prefix := fmt.Sprintf("%s %3d  ", marker, i+1)
 	timeText := duration(t.DurationMS)
-	available := max(1, width-lipgloss.Width(prefix)-len(timeText)-2)
+	available := max(1, width-ansi.StringWidth(prefix)-len(timeText)-2)
 	text := ""
 	if width >= 54 {
 		nameW := available * 3 / 5
@@ -295,7 +328,7 @@ func (m Model) trackLine(row, width int) string {
 	} else {
 		text = prefix + plainFit(t.Name, available) + "  " + timeText
 	}
-	text = plainFit(text, width)
+	// Both columns are already sanitized and padded to the available width.
 	if i == m.selected && !m.sidebar {
 		return selectedStyle.Render(text)
 	}
@@ -315,7 +348,14 @@ func bounded(lines []string, w, h int) string {
 		lines = lines[:h]
 	}
 	for i := range lines {
-		lines[i] = lipgloss.NewStyle().Background(lipgloss.Color("#121212")).Render(fit(lines[i], w))
+		lines[i] = fit(lines[i], w)
+	}
+	return renderLines(lines)
+}
+
+func renderLines(lines []string) string {
+	for i := range lines {
+		lines[i] = background.Render(lines[i])
 	}
 	return strings.Join(lines, "\n")
 }

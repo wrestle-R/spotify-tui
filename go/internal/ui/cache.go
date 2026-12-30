@@ -1,10 +1,13 @@
 package ui
 
 import (
+	"time"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/wrestle-R/Spotify-Tui/go/internal/spotify"
-	"time"
 )
+
+const maxCachedTracks = 20000
 
 type cachedView struct {
 	tracks           []spotify.Track
@@ -28,17 +31,24 @@ func (m *Model) rememberView() {
 	if m.view == "search" {
 		value = m.searchQuery
 	}
-	if m.loadedAt.IsZero() {
-		m.loadedAt = time.Now()
+	key := viewKey(m.view, value)
+	// An entry larger than the entire budget would evict every other view and then itself.
+	if len(m.tracks) > maxCachedTracks {
+		delete(m.viewCache, key)
+		return
 	}
-	m.viewCache[viewKey(m.view, value)] = cachedView{m.tracks, m.selected, m.trackOffset, m.warning, time.Now(), m.loadedAt}
+	now := time.Now()
+	if m.loadedAt.IsZero() {
+		m.loadedAt = now
+	}
+	m.viewCache[key] = cachedView{m.tracks, m.selected, m.trackOffset, m.warning, now, m.loadedAt}
 	// Bound memory by both collection count and retained track rows.
 	for {
 		count := 0
 		for _, entry := range m.viewCache {
 			count += len(entry.tracks)
 		}
-		if len(m.viewCache) <= 20 && count <= 20000 {
+		if len(m.viewCache) <= 20 && count <= maxCachedTracks {
 			break
 		}
 		oldest := ""

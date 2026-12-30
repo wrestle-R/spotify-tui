@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"sync"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -87,17 +88,44 @@ func (m Model) guideSheet() []string {
 }
 func (m Model) helpLines() []string { return m.guideSheet() }
 func (m *Model) scrollHelp(int)     {} // Every shortcut is visible; the overlay does not scroll.
-func (m Model) helpView() string {
-	base := m
-	base.help = false
-	behind := strings.Split(base.View(), "\n")
+
+// Only the static shortcut panel is reusable. Keep one layout and always
+// redraw the live player behind it, including the current song and position.
+type guideLayout struct {
+	width, height, profile int
+	held                   bool
+}
+
+var shortcutPanel struct {
+	sync.Mutex
+	key   guideLayout
+	lines []string
+}
+
+func (m Model) renderedGuide() []string {
+	key := guideLayout{m.width, m.height, int(lipgloss.ColorProfile()), m.helpHeld}
+	shortcutPanel.Lock()
+	defer shortcutPanel.Unlock()
+	if shortcutPanel.lines != nil && shortcutPanel.key == key {
+		return shortcutPanel.lines
+	}
 	content := strings.Join(m.guideSheet(), "\n")
 	style := lipgloss.NewStyle().Padding(1, 1)
 	if m.height < 30 {
 		style = style.Padding(0, 1)
 	}
-	sheet := strings.Split(style.Border(lipgloss.RoundedBorder()).BorderForeground(accent).Background(lipgloss.Color("#121A15")).Render(content), "\n")
-	left := max(0, (m.width-lipgloss.Width(sheet[0]))/2)
+	shortcutPanel.lines = strings.Split(style.Border(lipgloss.RoundedBorder()).BorderForeground(accent).Background(lipgloss.Color("#121A15")).Render(content), "\n")
+	shortcutPanel.key = key
+	return shortcutPanel.lines
+}
+
+func (m Model) helpView() string {
+	base := m
+	base.help = false
+	behind := strings.Split(base.View(), "\n")
+	sheet := m.renderedGuide()
+	panelWidth := ansi.StringWidth(sheet[0])
+	left := max(0, (m.width-panelWidth)/2)
 	top := max(0, (m.height-len(sheet))/2)
 	dim := lipgloss.NewStyle().Foreground(lipgloss.Color("#536258")).Background(lipgloss.Color("#121212"))
 	for y := 0; y < m.height; y++ {
@@ -109,7 +137,7 @@ func (m Model) helpView() string {
 		}
 		if y >= top && y < top+len(sheet) {
 			overlay := sheet[y-top]
-			right := left + lipgloss.Width(overlay)
+			right := left + panelWidth
 			behind[y] = dim.Render(fit(ansi.Cut(line, 0, left), left)) + overlay + dim.Render(fit(ansi.Cut(line, right, m.width), max(0, m.width-right)))
 		} else {
 			behind[y] = dim.Render(fit(line, m.width))

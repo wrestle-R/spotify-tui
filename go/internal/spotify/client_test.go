@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 type fixtureAuth struct{}
@@ -123,7 +124,7 @@ func TestExploreUsesTopTracksAndFallsBackForExistingLogin(t *testing.T) {
 }
 
 func TestCollectionBatchesShowFirstPageAndKeepOrder(t *testing.T) {
-	release := make(chan struct{})
+	second, third := make(chan struct{}), make(chan struct{})
 	started := make(chan struct{}, 2)
 	var active, peak atomic.Int32
 	c := fixtureClient(t, func(w http.ResponseWriter, r *http.Request) {
@@ -139,7 +140,11 @@ func TestCollectionBatchesShowFirstPageAndKeepOrder(t *testing.T) {
 		defer active.Add(-1)
 		if offset > 0 {
 			started <- struct{}{}
-			<-release
+			if offset == 50 {
+				<-second
+			} else {
+				<-third
+			}
 		}
 		fmt.Fprint(w, `{"total":150,"next":"next","items":[`)
 		for i := 0; i < 50; i++ {
@@ -150,28 +155,59 @@ func TestCollectionBatchesShowFirstPageAndKeepOrder(t *testing.T) {
 		}
 		fmt.Fprint(w, `]}`)
 	})
-	first := make(chan int, 1)
+	batches := make(chan string, 3)
 	done := make(chan Collection, 1)
 	go func() {
 		items, err := c.StreamTracks(context.Background(), "list", func(batch []Track) {
-			select {
-			case first <- len(batch):
-			default:
-			}
+			batches <- batch[0].Name
 		})
 		if err != nil {
 			t.Error(err)
 		}
 		done <- items
 	}()
-	if n := <-first; n != 50 {
+	if name := <-batches; name != "Song 0" {
 		t.Fatal("first page not emitted")
 	}
 	<-started
 	<-started
-	close(release)
+	close(second)
+	select {
+	case name := <-batches:
+		if name != "Song 50" {
+			t.Errorf("unexpected batch %s", name)
+		}
+	case <-time.After(2 * time.Second):
+		t.Error("ready second page blocked on slower third page")
+	}
+	close(third)
 	items := <-done
 	if peak.Load() > 2 || len(items.Tracks) != 150 || items.Tracks[50].Name != "Song 50" || items.Tracks[149].Name != "Song 149" {
 		t.Fatal("batched pagination lost order or concurrency bound")
+	}
+}
+
+func TestLateAccountResponseAfterSignIn(t *testing.T) {
+	started, release := make(chan struct{}), make(chan struct{})
+	var calls atomic.Int32
+	c := fixtureClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) == 1 {
+			close(started)
+			<-release
+			fmt.Fprint(w, `{"id":"old"}`)
+		} else {
+			fmt.Fprint(w, `{"id":"new"}`)
+		}
+	})
+	done := make(chan error, 1)
+	go func() { _, err := c.Account(context.Background()); done <- err }()
+	<-started
+	c.ResetAccount()
+	current, err := c.Account(context.Background())
+	close(release)
+	oldErr := <-done
+	again, checkErr := c.Account(context.Background())
+	if err != nil || checkErr != nil || current != again || oldErr == nil {
+		t.Fatal("late request reused an account after sign-in")
 	}
 }

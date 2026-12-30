@@ -2,7 +2,7 @@
 set -euo pipefail
 
 repository='wrestle-R/spotify-tui'
-version='0.5.4'
+version='0.5.5'
 destination='./spotify-tui-linux'
 dry_run=false
 work_dir=''

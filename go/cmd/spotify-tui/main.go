@@ -26,7 +26,7 @@ import (
 	"golang.org/x/term"
 )
 
-var version = "0.5.4"
+var version = "0.5.5"
 
 const helpText = `Spotify TUI (Go interface + Rust helper)
 
